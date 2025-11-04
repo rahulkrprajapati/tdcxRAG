@@ -1,437 +1,257 @@
-# RAG System with LlamaIndex, Qdrant, and Docling
+# TDCX Chat with Docs
 
-A comprehensive Retrieval-Augmented Generation (RAG) system using:
-- **LlamaIndex** for orchestration
-- **Qdrant** for hybrid vector search (dense + sparse)
-- **Docling** for advanced document parsing
-- **BGE (BAAI/bge-base-en-v1.5)** for dense embeddings
-- **FastEmbed BM25** for sparse embeddings
-- **OpenAI** for question answering
-- **FastAPI** for REST API endpoints
+A production-ready Retrieval-Augmented Generation (RAG) system built with microservices architecture for intelligent document question-answering.
 
-## Features
+![TDCX Chat with Docs UI](screens/Capture-2025-11-04-170949.png)
 
-- ✅ **Agentic Retrieval**: Uses LlamaIndex OpenAI agent for intelligent, reasoning-based retrieval
-- ✅ **Multiple Collections**: Support for multiple isolated document collections
-- ✅ **Hybrid Search**: Combines dense (BGE) and sparse (BM25) embeddings for superior retrieval
-- ✅ **Advanced Document Parsing**: Uses Docling for high-quality document extraction
-- ✅ **Multiple Ingestion Methods**: File upload, local file path, and URL ingestion
-- ✅ **Async Support**: Fully async API for better performance
-- ✅ **Docker Compose**: Easy deployment with containerized services
-- ✅ **Modular Architecture**: Separate modules for ingestion, query, and API layers
+## Overview
+
+TDCX Chat with Docs enables you to ingest documents from multiple sources and query them using advanced AI-powered retrieval. The system leverages a microservices architecture with specialized components for document processing, vector storage, and intelligent query orchestration.
 
 ## Architecture
 
-```
-rag_system/
-├── config/          # Configuration and settings
-├── ingestion/       # Document parsing and indexing
-├── query/           # Query engine with hybrid search
-└── api/             # FastAPI endpoints
+```mermaid
+graph TB
+    subgraph "Client Layer"
+        UI[React UI<br/>Next.js]
+        API_CLIENT[API Client]
+    end
+    
+    subgraph "Orchestration Layer<br/>(Python/FastAPI)"
+        API[RAG API<br/>FastAPI Endpoints]
+        QUERY[Query Engine<br/>Agent & Hybrid Search]
+        INGEST[Ingestion Pipeline<br/>Document Processing]
+    end
+    
+    subgraph "Microservices Layer"
+        DOCLING[Docling Service<br/>Document Parser<br/>Docker Container]
+        QDRANT[Qdrant<br/>Vector Database<br/>Docker Container]
+    end
+    
+    subgraph "AI/ML Models"
+        OPENAI[OpenAI<br/>GPT-4.1-mini]
+        BGE[BGE Embeddings<br/>FastEmbed/CPU]
+        BM25[BM25 Sparse<br/>FastEmbed]
+    end
+    
+    UI -->|HTTP| API
+    API_CLIENT -->|HTTP| API
+    API --> INGEST
+    API --> QUERY
+    
+    INGEST -->|Parse Documents| DOCLING
+    INGEST -->|Store Vectors| QDRANT
+    INGEST --> BGE
+    INGEST --> BM25
+    
+    QUERY -->|Retrieve| QDRANT
+    QUERY -->|Generate Answer| OPENAI
+    
+    DOCLING -->|Markdown Output| INGEST
+    QDRANT -->|Hybrid Results| QUERY
+    
+    style DOCLING fill:#e1f5ff
+    style QDRANT fill:#e1f5ff
+    style API fill:#fff4e1
+    style QUERY fill:#fff4e1
+    style INGEST fill:#fff4e1
+    style UI fill:#f0f0f0
 ```
 
-## Prerequisites
+## Key Features
 
-- Python 3.9+
-- Docker and Docker Compose (for Qdrant and Docling)
-- OpenAI API key
+### 🎯 Intelligent Retrieval
+- **Agentic Mode**: ReAct-based agent that reasons about queries and performs multi-step retrieval
+- **Direct Mode**: Fast single-pass retrieval for straightforward questions
+- **Hybrid Search**: Combines dense (semantic) and sparse (keyword) embeddings for superior accuracy
+
+### 📄 Flexible Document Ingestion
+Three ingestion methods to fit any workflow:
+1. **URL Ingestion**: Ingest documents directly from web URLs
+2. **File Path Ingestion**: Process documents from local file system
+3. **File Upload**: Upload documents via API multipart form
+
+### 🗂️ Multiple Knowledge Bases
+- Create and manage separate Qdrant collections
+- Organize documents by project, department, or topic
+- Query specific collections independently
+- Isolate tenant-specific data
+
+### 🏗️ Microservices Architecture
+
+#### **Docling Service** (Dockerized)
+Specialized document parsing service with:
+- **OCR Support**: Extract text from scanned documents and images
+- **Multi-Format**: PDF, DOCX, PPTX, HTML, and more
+- **Smart Parsing**: Preserves document structure, tables, and formatting
+- **Markdown Output**: Clean, structured output for intelligent chunking
+
+#### **Qdrant Service** (Dockerized)
+High-performance vector database:
+- Dense vector search (BGE embeddings)
+- Sparse vector search (BM25)
+- Hybrid search with score fusion
+- Persistent storage
+
+#### **API Orchestration Layer**
+Python/FastAPI service that:
+- Coordinates document ingestion pipeline
+- Manages query engine with agent capabilities
+- Handles collection lifecycle
+- Exposes REST API endpoints
+
+### 🧠 Smart Document Processing
+- **Markdown-Aware Chunking**: Intelligently splits documents based on headings, subheadings, and sections
+- **Structure Preservation**: Maintains document hierarchy for better context
+- **Semantic Boundaries**: Chunks align with logical document sections
+- **CPU-Optimized Embeddings**: BGE model via FastEmbed library runs efficiently on CPU
+
+## Tech Stack
+
+| Component | Technology | Purpose |
+|-----------|-----------|---------|
+| **Orchestration** | Python, FastAPI, LlamaIndex | API and pipeline coordination |
+| **Document Parser** | Docling (Docker) | OCR, multi-format parsing, structure extraction |
+| **Vector Database** | Qdrant (Docker) | Hybrid vector storage and search |
+| **Embeddings** | BGE (BAAI/bge-base-en-v1.5) | Dense semantic embeddings via FastEmbed |
+| **Sparse Embeddings** | BM25 (FastEmbed) | Keyword-based retrieval |
+| **LLM** | OpenAI GPT-4/3.5 | Answer generation and agent reasoning |
+| **UI** | Next.js, React, TypeScript | Demo web interface |
 
 ## Quick Start
 
-### 1. Clone and Setup
+### Prerequisites
+- Python 3.9+ or Anaconda/Miniconda
+- Docker and Docker Compose
+- OpenAI API key
+
+### Installation
 
 ```bash
+# 1. Clone and setup environment (using conda - recommended)
 cd tdcxRAG
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-```
+conda env create -f environment.yml
+conda activate tdcx-rag
 
-### 2. Configure Environment
+# 2. Configure environment
+cp env.example .env
+# Edit .env and add your OpenAI API key
 
-Copy the example environment file and add your OpenAI API key:
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env` and set your OpenAI API key:
-```
-RAG_OPENAI_API_KEY=your_openai_api_key_here
-```
-
-### 3. Start Docker Services
-
-Start Qdrant and Docling services:
-
-```bash
+# 3. Start microservices
 docker-compose up -d
-```
 
-Verify services are running:
-- Qdrant UI: http://localhost:6335/dashboard
-- Docling API: http://localhost:5002/docs
-- Docling UI: http://localhost:5002/ui
-
-### 4. Start the RAG API
-
-```bash
+# 4. Start API orchestration layer
 python main.py
+
+# 5. (Optional) Start UI
+cd rag-ui
+pnpm install
+pnpm dev
 ```
 
-The API will be available at:
-- API: http://localhost:8000
-- API Documentation: http://localhost:8000/docs
-- OpenAPI Schema: http://localhost:8000/openapi.json
+### Access Points
+- **API**: http://localhost:8000
+- **API Docs**: http://localhost:8000/docs
+- **UI**: http://localhost:3000
+- **Qdrant Dashboard**: http://localhost:6335/dashboard
+- **Docling API**: http://localhost:5002/docs
 
-## API Endpoints
+## Usage Examples
 
-### Health Check
-
+### Ingest Documents
 ```bash
-curl http://localhost:8000/health
-```
-
-### Ingestion
-
-#### Ingest from URL
-```bash
-# Ingest to default collection
+# From URL
 curl -X POST "http://localhost:8000/api/ingest/url" \
   -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://arxiv.org/pdf/2307.09288.pdf"
-  }'
+  -d '{"url": "https://example.com/doc.pdf", "collection_name": "research"}'
 
-# Ingest to specific collection
-curl -X POST "http://localhost:8000/api/ingest/url" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "url": "https://arxiv.org/pdf/2307.09288.pdf",
-    "collection_name": "research_papers"
-  }'
-```
-
-#### Ingest from Local File
-```bash
-# Ingest to default collection
+# From file path
 curl -X POST "http://localhost:8000/api/ingest/file" \
   -H "Content-Type: application/json" \
-  -d '{
-    "file_path": "/path/to/your/document.pdf"
-  }'
+  -d '{"file_path": "/path/to/doc.pdf", "collection_name": "research"}'
 
-# Ingest to specific collection
-curl -X POST "http://localhost:8000/api/ingest/file" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "file_path": "/path/to/your/document.pdf",
-    "collection_name": "company_docs"
-  }'
+# Upload file
+curl -X POST "http://localhost:8000/api/ingest/upload" \
+  -F "file=@document.pdf" \
+  -F "collection_name=research"
 ```
 
-#### Upload and Ingest File
+### Query with Agentic Mode
 ```bash
-# Ingest to default collection
-curl -X POST "http://localhost:8000/api/ingest/upload" \
-  -F "file=@/path/to/your/document.pdf"
-
-# Ingest to specific collection
-curl -X POST "http://localhost:8000/api/ingest/upload" \
-  -F "file=@/path/to/your/document.pdf" \
-  -F "collection_name=legal_docs"
-```
-
-### Query
-
-#### Agentic Retrieval (Recommended)
-```bash
-# Query default collection
 curl -X POST "http://localhost:8000/api/query" \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "What is the main topic of the document?",
-    "use_agent": true
-  }'
-
-# Query specific collection
-curl -X POST "http://localhost:8000/api/query" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "What are the main findings?",
-    "collection_name": "research_papers",
+    "query": "What are the key findings?",
+    "collection_name": "research",
     "use_agent": true
   }'
 ```
 
-#### Direct Retrieval
+### Query with Direct Mode
 ```bash
 curl -X POST "http://localhost:8000/api/query" \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "What is the main topic of the document?",
-    "collection_name": "company_docs",
-    "similarity_top_k": 5,
-    "sparse_top_k": 12,
-    "alpha": 0.5,
-    "mode": "hybrid",
-    "use_agent": false
+    "query": "What are the key findings?",
+    "collection_name": "research",
+    "use_agent": false,
+    "similarity_top_k": 5
   }'
 ```
 
-Query parameters:
-- `query` (required): Your question
-- `collection_name` (optional): Collection to query (default: "documents")
-- `use_agent` (optional): Use agentic retrieval with OpenAI agent (default: true)
-- `similarity_top_k` (optional): Number of final results (default: 5)
-- `sparse_top_k` (optional): Number of results from each retriever (default: 12)
-- `alpha` (optional): Fusion weight (default: 0.5)
-- `mode` (optional): "hybrid", "default", or "sparse" (default: "hybrid")
+## Documentation
 
-### Collection Management
+- [Setup and Installation](docs/setup-and-installation.md)
+- [API Reference](docs/api-reference.md)
+- [Architecture and Concepts](docs/architecture-and-concepts.md)
 
-#### List All Collections
-```bash
-curl http://localhost:8000/api/collections
-```
+## Limitations and Future Enhancements
 
-Response example:
-```json
-{
-  "collections": [
-    {
-      "name": "documents",
-      "vectors_count": 150,
-      "points_count": 150
-    },
-    {
-      "name": "research_papers",
-      "vectors_count": 200,
-      "points_count": 200
-    }
-  ],
-  "total": 2
-}
-```
+### Current Limitations
 
-#### Check Collection Status
-```bash
-# Check default collection
-curl http://localhost:8000/api/collection/status
+**UI Constraints**:
+- The web UI is for demonstration purposes only
+- Does not currently support file upload (use API endpoints instead)
+- Limited to querying pre-ingested documents
 
-# Check specific collection
-curl "http://localhost:8000/api/collection/status?collection_name=research_papers"
-```
+**API Orchestration Layer**:
+- Not yet dockerized (Qdrant and Docling are containerized)
+- Future: Add Docker support for full containerized deployment
 
-#### Delete Collection
-```bash
-# Delete default collection
-curl -X DELETE http://localhost:8000/api/collection
+**Retrieval Pipeline**:
+The following advanced retrieval techniques are not yet implemented:
+- **Reranking**: Cross-encoder reranking for improved relevance
+- **Recency Post-Processor**: Time-based document prioritization
+- **Metadata Filtering**: Filter by document attributes
+- **Citation Extraction**: Explicit source attribution in responses
 
-# Delete specific collection
-curl -X DELETE "http://localhost:8000/api/collection?collection_name=research_papers"
-```
+### Planned Enhancements
+- Dockerize API orchestration layer for complete containerization
+- Add reranker support (e.g., BGE reranker, cross-encoders)
+- Implement recency and metadata post-processors
+- Add file upload support in UI
+- Multi-modal support (images, charts)
+- Streaming responses in UI
 
-## Configuration
-
-All configuration is done through environment variables in the `.env` file:
-
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `RAG_OPENAI_API_KEY` | OpenAI API key | *required* |
-| `RAG_OPENAI_MODEL` | OpenAI model for QA | gpt-4 |
-| `RAG_QDRANT_HOST` | Qdrant host | localhost |
-| `RAG_QDRANT_PORT` | Qdrant port | 6335 |
-| `RAG_DOCLING_HOST` | Docling host | localhost |
-| `RAG_DOCLING_PORT` | Docling port | 5002 |
-| `RAG_EMBEDDING_MODEL` | BGE model name | BAAI/bge-base-en-v1.5 |
-| `RAG_ENABLE_HYBRID` | Enable hybrid search | true |
-| `RAG_CHUNK_SIZE` | Chunk size (tokens) | 512 |
-| `RAG_CHUNK_OVERLAP` | Chunk overlap (tokens) | 50 |
-| `RAG_USE_MARKDOWN_SPLITTER` | Use markdown-aware chunking | true |
-| `RAG_SIMILARITY_TOP_K` | Top K results | 5 |
-| `RAG_SPARSE_TOP_K` | Sparse top K | 12 |
-| `RAG_ALPHA` | Hybrid fusion alpha | 0.5 |
-| `RAG_USE_AGENTIC_RETRIEVAL` | Use agentic retrieval | true |
-
-## Understanding Agentic Retrieval
-
-**Agentic Retrieval** uses a ReAct (Reasoning + Acting) agent that can:
-- **Reason** about your query and break down complex questions
-- **Decide** when and how to use the retrieval tool
-- **Iterate** on searches to find the best information
-- **Synthesize** information from multiple retrievals
-
-The agent has access to a document search tool powered by hybrid search, allowing it to intelligently query the knowledge base multiple times if needed.
-
-### Example Agent Workflow:
-```
-User Query: "Compare the training methods of Llama1 and Llama2"
-
-Agent Reasoning:
-1. "I need to find information about Llama1 training"
-   → Search: "Llama1 training methodology"
-2. "Now I need Llama2 training information"
-   → Search: "Llama2 training approach"
-3. "Let me synthesize the comparison"
-   → Generates comprehensive answer
-```
-
-## Understanding Markdown-Aware Chunking
-
-Since Docling returns documents in markdown format with preserved structure, the system uses **MarkdownNodeParser** to intelligently chunk documents:
-
-### How It Works:
-1. **Structure Preservation**: Respects markdown headings (`#`, `##`, `###`), sections, and hierarchy
-2. **Semantic Boundaries**: Chunks naturally break at logical document sections
-3. **Size Constraints**: Secondary `SentenceSplitter` ensures chunks don't exceed `chunk_size` (512 tokens)
-4. **Metadata Retention**: Each chunk preserves source file metadata and section context
-
-### Benefits:
-- ✅ Better retrieval accuracy (chunks contain complete thoughts/sections)
-- ✅ Improved context for LLM (sections are self-contained)
-- ✅ Preserves document hierarchy
-- ✅ Respects tables, code blocks, and lists
-
-### Example:
-```markdown
-# Introduction
-This is an introduction...
-
-## Methods
-### Data Collection
-We collected data from...
-
-### Analysis
-The analysis showed...
-```
-
-This creates logical chunks:
-- Chunk 1: Introduction section
-- Chunk 2: Data Collection subsection  
-- Chunk 3: Analysis subsection
-
-## Understanding Hybrid Search
-
-Hybrid search (used by the agent's retrieval tool) combines two types of embeddings:
-
-1. **Dense Embeddings (BGE)**: Capture semantic meaning across the entire text
-2. **Sparse Embeddings (BM25)**: Capture specific keywords and terms
-
-The system retrieves `sparse_top_k` results from each method (e.g., 12 dense + 12 sparse = 24 total), then uses Relative Score Fusion to combine and rank them, returning the top `similarity_top_k` results (e.g., 5).
-
-## Python Usage Example
-
-```python
-import asyncio
-from rag_system.config.settings import settings
-from rag_system.ingestion.document_parser import DoclingParser
-from rag_system.ingestion.indexer import QdrantIndexer
-from rag_system.query.query_engine import QueryEngine
-
-async def main():
-    # Initialize parser
-    parser = DoclingParser(docling_url=settings.docling_url)
-    
-    # Parse document
-    documents = await parser.parse_url("https://arxiv.org/pdf/2307.09288.pdf")
-    
-    # Initialize indexer
-    indexer = QdrantIndexer(
-        qdrant_host=settings.qdrant_host,
-        qdrant_port=settings.qdrant_port,
-        collection_name=settings.qdrant_collection_name,
-        embedding_model=settings.embedding_model,
-        enable_hybrid=settings.enable_hybrid,
-    )
-    
-    # Create index
-    index = await indexer.acreate_index(documents)
-    
-    # Initialize query engine with agentic retrieval
-    query_engine = QueryEngine(
-        index=index,
-        openai_api_key=settings.openai_api_key,
-        openai_model=settings.openai_model,
-        similarity_top_k=5,
-        sparse_top_k=12,
-        use_agentic=True,  # Enable agentic retrieval
-    )
-    
-    # Query with agent (default)
-    result = await query_engine.aquery("What is this document about?")
-    print(f"Response: {result['response']}")
-    print(f"Mode: {result['mode']}")  # 'agentic'
-    print(f"Sources: {len(result['sources'])}")
-    
-    # Or query directly without agent
-    result_direct = await query_engine.aquery(
-        "What is this document about?", 
-        use_agent=False
-    )
-    print(f"Mode: {result_direct['mode']}")  # 'direct'
-
-if __name__ == "__main__":
-    asyncio.run(main())
-```
-
-## Docker Services
-
-### Qdrant
-- Container: `tdcx-rag-qdrant`
-- Host Ports: 6335 (HTTP), 6336 (gRPC)
-- Container Ports: 6333 (HTTP), 6334 (gRPC)
-- Dashboard: http://localhost:6335/dashboard
-- Data persisted in Docker volume
+## Why These Technologies?
 
 ### Docling
-- Container: `tdcx-rag-docling`
-- Host Port: 5002
-- Container Port: 5001
-- API Docs: http://localhost:5002/docs
-- UI: http://localhost:5002/ui
-- CPU-optimized version
+- **OCR Capabilities**: Extract text from scanned documents and images
+- **Multi-Format Support**: PDF, DOCX, PPTX, HTML, images, and more
+- **Structure Preservation**: Maintains tables, headings, lists, and formatting
+- **Markdown Output**: Clean, parseable format ideal for chunking by semantic sections
 
-## Troubleshooting
+### BGE with FastEmbed
+- **CPU-Optimized**: Runs efficiently without GPU requirements
+- **High Quality**: State-of-the-art embedding model for semantic search
+- **Fast Inference**: FastEmbed library provides optimized ONNX runtime
+- **Cost Effective**: No GPU needed for production deployment
 
-### Services not starting
-```bash
-# Check service logs
-docker-compose logs qdrant
-docker-compose logs docling
-
-# Restart services
-docker-compose restart
-```
-
-### Collection already exists error
-```bash
-# Delete the collection via API
-curl -X DELETE http://localhost:8000/api/collection
-
-# Or via Qdrant directly
-curl -X DELETE http://localhost:6335/collections/documents
-```
-
-### OpenAI API errors
-- Verify your API key in `.env`
-- Check your OpenAI account has credits
-- Ensure the model name is correct (gpt-4, gpt-3.5-turbo, etc.)
-
-## Development
-
-### Running tests
-```bash
-# TODO: Add tests
-pytest
-```
-
-### Code formatting
-```bash
-pip install black isort
-black rag_system/
-isort rag_system/
-```
+### Markdown-Based Chunking
+- **Topic-Wise Chunks**: Split documents based on headings and subheadings
+- **Semantic Coherence**: Each chunk contains complete thoughts/sections
+- **Better Retrieval**: Semantically meaningful chunks improve search quality
+- **Context Preservation**: Maintains document hierarchy for better understanding
 
 ## License
 
@@ -443,4 +263,4 @@ MIT License
 - [Qdrant Documentation](https://qdrant.tech/documentation/)
 - [Docling Documentation](https://github.com/docling-project/docling-serve)
 - [BGE Embeddings](https://huggingface.co/BAAI/bge-base-en-v1.5)
-
+- [FastEmbed](https://github.com/qdrant/fastembed)
