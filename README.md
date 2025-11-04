@@ -177,7 +177,9 @@ All configuration is done through environment variables in the `.env` file:
 | `RAG_DOCLING_PORT` | Docling port | 5002 |
 | `RAG_EMBEDDING_MODEL` | BGE model name | BAAI/bge-base-en-v1.5 |
 | `RAG_ENABLE_HYBRID` | Enable hybrid search | true |
-| `RAG_CHUNK_SIZE` | Text chunk size | 512 |
+| `RAG_CHUNK_SIZE` | Chunk size (tokens) | 512 |
+| `RAG_CHUNK_OVERLAP` | Chunk overlap (tokens) | 50 |
+| `RAG_USE_MARKDOWN_SPLITTER` | Use markdown-aware chunking | true |
 | `RAG_SIMILARITY_TOP_K` | Top K results | 5 |
 | `RAG_SPARSE_TOP_K` | Sparse top K | 12 |
 | `RAG_ALPHA` | Hybrid fusion alpha | 0.5 |
@@ -205,6 +207,40 @@ Agent Reasoning:
 3. "Let me synthesize the comparison"
    → Generates comprehensive answer
 ```
+
+## Understanding Markdown-Aware Chunking
+
+Since Docling returns documents in markdown format with preserved structure, the system uses **MarkdownNodeParser** to intelligently chunk documents:
+
+### How It Works:
+1. **Structure Preservation**: Respects markdown headings (`#`, `##`, `###`), sections, and hierarchy
+2. **Semantic Boundaries**: Chunks naturally break at logical document sections
+3. **Size Constraints**: Secondary `SentenceSplitter` ensures chunks don't exceed `chunk_size` (512 tokens)
+4. **Metadata Retention**: Each chunk preserves source file metadata and section context
+
+### Benefits:
+- ✅ Better retrieval accuracy (chunks contain complete thoughts/sections)
+- ✅ Improved context for LLM (sections are self-contained)
+- ✅ Preserves document hierarchy
+- ✅ Respects tables, code blocks, and lists
+
+### Example:
+```markdown
+# Introduction
+This is an introduction...
+
+## Methods
+### Data Collection
+We collected data from...
+
+### Analysis
+The analysis showed...
+```
+
+This creates logical chunks:
+- Chunk 1: Introduction section
+- Chunk 2: Data Collection subsection  
+- Chunk 3: Analysis subsection
 
 ## Understanding Hybrid Search
 

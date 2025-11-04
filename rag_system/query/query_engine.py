@@ -6,7 +6,6 @@ from llama_index.core import VectorStoreIndex, Settings
 from llama_index.core.query_engine import RetrieverQueryEngine
 from llama_index.core.schema import NodeWithScore, QueryBundle
 from llama_index.core.tools import QueryEngineTool, ToolMetadata
-from llama_index.core.agent import ReActAgent
 from llama_index.llms.openai import OpenAI
 from llama_index.embeddings.fastembed import FastEmbedEmbedding
 
@@ -20,7 +19,7 @@ class QueryEngine:
         self,
         index: VectorStoreIndex,
         openai_api_key: str,
-        openai_model: str = "gpt-4",
+        openai_model: str = "gpt-4.1-mini",
         openai_temperature: float = 0.1,
         similarity_top_k: int = 5,
         sparse_top_k: int = 12,
@@ -89,8 +88,8 @@ class QueryEngine:
             )
     
     def _create_agent(self):
-        """Create the ReAct agent with retrieval tools."""
-        logger.info("Creating ReAct agent for agentic retrieval")
+        """Create the OpenAI agent with retrieval tools."""
+        logger.info("Creating OpenAI agent for agentic retrieval")
         
         # Create query engine tool for the agent
         query_engine_tool = QueryEngineTool(
@@ -106,15 +105,27 @@ class QueryEngine:
             ),
         )
         
-        # Create ReAct agent with the query tool
-        self.agent = ReActAgent.from_tools(
-            tools=[query_engine_tool],
-            llm=self.llm,
-            verbose=True,
-            max_iterations=10,
-        )
-        
-        logger.info("ReAct agent created successfully")
+        # Create OpenAI agent with the query tool
+        try:
+            from llama_index.agent.openai import OpenAIAgent
+            
+            self.agent = OpenAIAgent.from_tools(
+                tools=[query_engine_tool],
+                llm=self.llm,
+                verbose=True,
+                max_function_calls=10,
+            )
+            logger.info("OpenAI agent created successfully")
+        except ImportError as e:
+            logger.error(f"Failed to import OpenAIAgent: {e}")
+            logger.info("Please install: pip install llama-index-agent-openai")
+            self.agent = None
+            self.use_agentic = False
+        except Exception as e:
+            logger.error(f"Failed to create OpenAI agent: {e}")
+            logger.info("Falling back to simple query engine without agent")
+            self.agent = None
+            self.use_agentic = False
     
     def query(self, query_text: str, use_agent: Optional[bool] = None) -> Dict[str, Any]:
         """
@@ -167,7 +178,7 @@ class QueryEngine:
             raise
     
     def _query_with_agent(self, query_text: str) -> Dict[str, Any]:
-        """Execute a query using the ReAct agent."""
+        """Execute a query using the OpenAI agent."""
         try:
             response = self.agent.chat(query_text)
             
@@ -181,6 +192,16 @@ class QueryEngine:
                         "metadata": node.node.metadata,
                     }
                     sources.append(source_info)
+            elif hasattr(response, 'sources') and response.sources:
+                # Alternative source format
+                for source in response.sources:
+                    if hasattr(source, 'raw_output'):
+                        source_info = {
+                            "text": str(source.raw_output),
+                            "score": None,
+                            "metadata": {},
+                        }
+                        sources.append(source_info)
             
             result = {
                 "response": str(response),
@@ -247,9 +268,15 @@ class QueryEngine:
             raise
     
     async def _aquery_with_agent(self, query_text: str) -> Dict[str, Any]:
-        """Execute an async query using the ReAct agent."""
+        """Execute an async query using the OpenAI agent."""
         try:
-            response = await self.agent.achat(query_text)
+            # Check if agent has async chat method
+            if hasattr(self.agent, 'achat'):
+                response = await self.agent.achat(query_text)
+            else:
+                # Use sync chat in async context
+                import asyncio
+                response = await asyncio.to_thread(self.agent.chat, query_text)
             
             # Extract source nodes from agent response
             sources = []
@@ -261,6 +288,16 @@ class QueryEngine:
                         "metadata": node.node.metadata,
                     }
                     sources.append(source_info)
+            elif hasattr(response, 'sources') and response.sources:
+                # Alternative source format
+                for source in response.sources:
+                    if hasattr(source, 'raw_output'):
+                        source_info = {
+                            "text": str(source.raw_output),
+                            "score": None,
+                            "metadata": {},
+                        }
+                        sources.append(source_info)
             
             result = {
                 "response": str(response),

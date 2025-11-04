@@ -58,6 +58,7 @@ async def lifespan(app: FastAPI):
             batch_size=settings.batch_size,
             chunk_size=settings.chunk_size,
             chunk_overlap=settings.chunk_overlap,
+            use_markdown_splitter=settings.use_markdown_splitter,
         )
         logger.info("Qdrant indexer initialized")
         
@@ -159,9 +160,16 @@ def create_app() -> FastAPI:
             # Parse document
             documents = await parser.parse_file(request.file_path)
             
+            # Check if documents were extracted
+            if len(documents) == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="No content extracted from file. Please check the file format."
+                )
+            
             # Index documents
             if indexer.get_index() is None:
-                await indexer.acreate_index(documents)
+                await indexer.acreate_index(documents, batch_size=settings.batch_size)
                 
                 # Initialize query engine after first ingestion
                 query_engine = QueryEngine(
@@ -173,9 +181,10 @@ def create_app() -> FastAPI:
                     sparse_top_k=settings.sparse_top_k,
                     alpha=settings.alpha,
                     vector_store_query_mode="hybrid" if settings.enable_hybrid else "default",
+                    use_agentic=settings.use_agentic_retrieval,
                 )
             else:
-                indexer.add_documents(documents)
+                indexer.add_documents(documents, batch_size=settings.batch_size)
             
             return IngestResponse(
                 success=True,
@@ -207,9 +216,16 @@ def create_app() -> FastAPI:
             # Parse document
             documents = await parser.parse_url(request.url)
             
+            # Check if documents were extracted
+            if len(documents) == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="No content extracted from URL. Please check the URL and file format."
+                )
+            
             # Index documents
             if indexer.get_index() is None:
-                await indexer.acreate_index(documents)
+                await indexer.acreate_index(documents, batch_size=settings.batch_size)
                 
                 # Initialize query engine after first ingestion
                 query_engine = QueryEngine(
@@ -221,9 +237,10 @@ def create_app() -> FastAPI:
                     sparse_top_k=settings.sparse_top_k,
                     alpha=settings.alpha,
                     vector_store_query_mode="hybrid" if settings.enable_hybrid else "default",
+                    use_agentic=settings.use_agentic_retrieval,
                 )
             else:
-                indexer.add_documents(documents)
+                indexer.add_documents(documents, batch_size=settings.batch_size)
             
             return IngestResponse(
                 success=True,
@@ -263,8 +280,14 @@ def create_app() -> FastAPI:
             )
             
             # Index documents
+            if len(documents) == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="No content extracted from file. Please check the file format."
+                )
+            
             if indexer.get_index() is None:
-                await indexer.acreate_index(documents)
+                await indexer.acreate_index(documents, batch_size=settings.batch_size)
                 
                 # Initialize query engine after first ingestion
                 query_engine = QueryEngine(
@@ -279,7 +302,7 @@ def create_app() -> FastAPI:
                     use_agentic=settings.use_agentic_retrieval,
                 )
             else:
-                indexer.add_documents(documents)
+                indexer.add_documents(documents, batch_size=settings.batch_size)
             
             return IngestResponse(
                 success=True,
@@ -356,7 +379,7 @@ def create_app() -> FastAPI:
     @app.delete("/api/collection", response_model=DeleteCollectionResponse)
     async def delete_collection():
         """Delete the collection."""
-        global query_engine
+        global query_engine, indexer
         
         if not indexer:
             raise HTTPException(
@@ -367,7 +390,14 @@ def create_app() -> FastAPI:
         try:
             if indexer.collection_exists():
                 indexer.delete_collection()
+                
+                # Reset indexer's internal state
+                indexer.index = None
+                
+                # Reset query engine
                 query_engine = None
+                
+                logger.info(f"Collection '{settings.qdrant_collection_name}' deleted and system reset")
                 
                 return DeleteCollectionResponse(
                     success=True,

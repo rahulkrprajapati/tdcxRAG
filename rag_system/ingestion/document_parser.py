@@ -42,10 +42,11 @@ class DoclingParser:
             if not file_path_obj.exists():
                 raise FileNotFoundError(f"File not found: {file_path}")
             
-            # Send file to Docling
+            # Send file to Docling using multipart form data
+            # Note: Docling expects 'files' (plural) as array
             async with httpx.AsyncClient(timeout=self.timeout) as client:
                 with open(file_path, "rb") as f:
-                    files = {"file": (file_path_obj.name, f, "application/octet-stream")}
+                    files = {"files": (file_path_obj.name, f, "application/pdf")}
                     response = await client.post(
                         f"{self.docling_url}/v1/convert/file",
                         files=files
@@ -117,11 +118,20 @@ class DoclingParser:
         try:
             logger.info(f"Parsing bytes for file: {filename}")
             
+            # Determine proper mime type if not provided
             if mime_type is None:
-                mime_type = "application/octet-stream"
+                if filename.lower().endswith('.pdf'):
+                    mime_type = "application/pdf"
+                elif filename.lower().endswith(('.docx', '.doc')):
+                    mime_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                elif filename.lower().endswith('.pptx'):
+                    mime_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                else:
+                    mime_type = "application/octet-stream"
             
+            # Note: Docling expects 'files' (plural) as array in multipart form-data
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                files = {"file": (filename, file_bytes, mime_type)}
+                files = {"files": (filename, file_bytes, mime_type)}
                 response = await client.post(
                     f"{self.docling_url}/v1/convert/file",
                     files=files
@@ -134,6 +144,9 @@ class DoclingParser:
             logger.info(f"Successfully parsed {len(documents)} document chunks from {filename}")
             return documents
             
+        except httpx.HTTPStatusError as e:
+            logger.error(f"HTTP error parsing {filename}: {e.response.status_code} - {e.response.text}")
+            raise
         except Exception as e:
             logger.error(f"Error parsing bytes for {filename}: {str(e)}")
             raise
@@ -156,51 +169,132 @@ class DoclingParser:
         documents = []
         
         try:
-            # Extract text and metadata from Docling result
-            # Docling returns structured data, we need to extract the text content
-            if "documents" in docling_result:
-                for doc_data in docling_result["documents"]:
-                    # Extract markdown or text content
-                    text_content = ""
+            logger.debug(f"Docling result keys: {docling_result.keys() if isinstance(docling_result, dict) else 'list'}")
+            
+            # Docling response with single 'document' key
+            if isinstance(docling_result, dict) and "document" in docling_result:
+                doc_data = docling_result["document"]
+                text_content = self._extract_content(doc_data)
+                
+                if text_content:
+                    metadata = {
+                        "source": source,
+                        "filename": Path(source).name if not source.startswith("http") else source,
+                    }
                     
-                    if "output" in doc_data:
-                        if "markdown" in doc_data["output"]:
-                            text_content = doc_data["output"]["markdown"]
-                        elif "text" in doc_data["output"]:
-                            text_content = doc_data["output"]["text"]
+                    # Add status and timing info
+                    if "status" in docling_result:
+                        metadata["status"] = docling_result["status"]
+                    if "processing_time" in docling_result:
+                        metadata["processing_time"] = docling_result["processing_time"]
                     
+                    doc = Document(text=text_content, metadata=metadata)
+                    documents.append(doc)
+            
+            # Docling v2 response structure (list of document results)
+            elif isinstance(docling_result, list):
+                for doc_result in docling_result:
+                    text_content = self._extract_content(doc_result)
                     if text_content:
                         metadata = {
                             "source": source,
                             "filename": Path(source).name if not source.startswith("http") else source,
                         }
                         
-                        # Add additional metadata from Docling
+                        if "name" in doc_result:
+                            metadata["doc_name"] = doc_result["name"]
+                        if "status" in doc_result:
+                            metadata["status"] = doc_result["status"]
+                        
+                        doc = Document(text=text_content, metadata=metadata)
+                        documents.append(doc)
+            
+            # Docling v1 style with 'documents' (plural)
+            elif isinstance(docling_result, dict) and "documents" in docling_result:
+                for doc_data in docling_result["documents"]:
+                    text_content = self._extract_content(doc_data)
+                    if text_content:
+                        metadata = {
+                            "source": source,
+                            "filename": Path(source).name if not source.startswith("http") else source,
+                        }
+                        
                         if "metadata" in doc_data:
                             metadata.update(doc_data["metadata"])
                         
-                        doc = Document(
-                            text=text_content,
-                            metadata=metadata
-                        )
+                        doc = Document(text=text_content, metadata=metadata)
                         documents.append(doc)
             
-            # Fallback: if no structured documents found, try to extract any text
-            if not documents and "text" in docling_result:
-                doc = Document(
-                    text=docling_result["text"],
-                    metadata={"source": source}
-                )
-                documents.append(doc)
+            # Direct content
+            else:
+                text_content = self._extract_content(docling_result)
+                if text_content:
+                    doc = Document(
+                        text=text_content,
+                        metadata={"source": source}
+                    )
+                    documents.append(doc)
+            
+            if not documents:
+                logger.warning(f"No content extracted from Docling result. Keys: {docling_result.keys()}")
+                logger.debug(f"Full response: {docling_result}")
                 
         except Exception as e:
             logger.error(f"Error converting Docling result to documents: {str(e)}")
-            # Create a single document with raw result as fallback
-            doc = Document(
-                text=str(docling_result),
-                metadata={"source": source, "parse_error": str(e)}
-            )
-            documents.append(doc)
+            logger.debug(f"Docling result that caused error: {docling_result}")
+            raise
         
         return documents
+    
+    def _extract_content(self, doc_data: Dict[str, Any]) -> str:
+        """
+        Extract text content from a Docling document result.
+        
+        Args:
+            doc_data: Document data from Docling
+            
+        Returns:
+            Extracted text content
+        """
+        text_content = ""
+        
+        # Docling v2 specific content fields (priority order)
+        if "md_content" in doc_data and doc_data["md_content"]:
+            text_content = doc_data["md_content"]
+        elif "html_content" in doc_data and doc_data["html_content"]:
+            text_content = doc_data["html_content"]
+        elif "text_content" in doc_data and doc_data["text_content"]:
+            text_content = doc_data["text_content"]
+        elif "json_content" in doc_data and doc_data["json_content"]:
+            # If JSON content, try to extract text from it
+            if isinstance(doc_data["json_content"], str):
+                text_content = doc_data["json_content"]
+            elif isinstance(doc_data["json_content"], dict):
+                # Try to get text from JSON structure
+                text_content = str(doc_data["json_content"])
+        
+        # Fallback: Try different possible content locations
+        elif "output" in doc_data:
+            output = doc_data["output"]
+            # Prefer markdown format
+            if "markdown" in output:
+                text_content = output["markdown"]
+            elif "md" in output:
+                text_content = output["md"]
+            elif "text" in output:
+                text_content = output["text"]
+            elif isinstance(output, str):
+                text_content = output
+        
+        # Direct content fields (old format)
+        elif "markdown" in doc_data:
+            text_content = doc_data["markdown"]
+        elif "md" in doc_data:
+            text_content = doc_data["md"]
+        elif "text" in doc_data:
+            text_content = doc_data["text"]
+        elif "content" in doc_data:
+            text_content = doc_data["content"]
+        
+        return text_content.strip() if text_content else ""
 

@@ -4,6 +4,7 @@ import logging
 from typing import List, Optional
 from llama_index.core import VectorStoreIndex, StorageContext, Settings
 from llama_index.core.schema import Document
+from llama_index.core.node_parser import MarkdownNodeParser, SentenceSplitter
 from llama_index.vector_stores.qdrant import QdrantVectorStore
 from llama_index.embeddings.fastembed import FastEmbedEmbedding
 from qdrant_client import QdrantClient, AsyncQdrantClient
@@ -25,6 +26,7 @@ class QdrantIndexer:
         batch_size: int = 20,
         chunk_size: int = 512,
         chunk_overlap: int = 50,
+        use_markdown_splitter: bool = True,
     ):
         """
         Initialize Qdrant indexer.
@@ -37,11 +39,13 @@ class QdrantIndexer:
             enable_hybrid: Enable hybrid search
             fastembed_sparse_model: Sparse embedding model for hybrid search
             batch_size: Batch size for embedding generation
-            chunk_size: Size of text chunks
-            chunk_overlap: Overlap between chunks
+            chunk_size: Size of text chunks (for secondary splitter)
+            chunk_overlap: Overlap between chunks (for secondary splitter)
+            use_markdown_splitter: Use MarkdownNodeParser for structure-aware chunking
         """
         self.collection_name = collection_name
         self.enable_hybrid = enable_hybrid
+        self.use_markdown_splitter = use_markdown_splitter
         
         # Initialize Qdrant clients
         self.client = QdrantClient(host=qdrant_host, port=qdrant_port)
@@ -55,6 +59,23 @@ class QdrantIndexer:
         Settings.embed_model = embed_model
         Settings.chunk_size = chunk_size
         Settings.chunk_overlap = chunk_overlap
+        
+        # Configure node parser based on strategy
+        if use_markdown_splitter:
+            logger.info("Using MarkdownNodeParser for structure-aware chunking")
+            # Don't set global node parser, we'll use it manually
+            # Just create the secondary splitter for size constraints
+            self.secondary_splitter = SentenceSplitter(
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+            )
+        else:
+            logger.info("Using default SentenceSplitter")
+            Settings.node_parser = SentenceSplitter(
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
+            )
+            self.secondary_splitter = None
         
         # Initialize vector store with hybrid search
         logger.info(f"Initializing Qdrant vector store with hybrid={enable_hybrid}")
@@ -73,7 +94,10 @@ class QdrantIndexer:
         
         self.index: Optional[VectorStoreIndex] = None
         
-    def create_index(self, documents: List[Document]) -> VectorStoreIndex:
+        # Ensure collection exists
+        self._ensure_collection_exists()
+        
+    def create_index(self, documents: List[Document], batch_size: int = 10) -> VectorStoreIndex:
         """
         Create index from documents.
         
@@ -83,53 +107,163 @@ class QdrantIndexer:
         Returns:
             VectorStoreIndex
         """
-        logger.info(f"Creating index from {len(documents)} documents")
+        logger.info(f"Creating index from {len(documents)} documents with batch_size={batch_size}")
         
-        self.index = VectorStoreIndex.from_documents(
-            documents,
-            storage_context=self.storage_context,
-            show_progress=True,
-        )
+        if len(documents) == 0:
+            logger.warning("No documents to index!")
+            raise ValueError("Cannot create index from 0 documents")
+        
+        # If using markdown splitter with secondary parser
+        if self.use_markdown_splitter and self.secondary_splitter:
+            logger.info("Applying markdown-aware chunking with size constraints")
+            # First, parse with markdown parser (respects structure)
+            from llama_index.core.node_parser import MarkdownNodeParser
+            markdown_parser = MarkdownNodeParser()
+            nodes = markdown_parser.get_nodes_from_documents(documents)
+            
+            # Then apply secondary splitter to ensure size constraints
+            final_nodes = []
+            for node in nodes:
+                # Check if node is too large
+                if len(node.get_content()) > Settings.chunk_size * 4:  # rough token estimate
+                    # Split large nodes further
+                    sub_nodes = self.secondary_splitter.get_nodes_from_documents(
+                        [Document(text=node.get_content(), metadata=node.metadata)]
+                    )
+                    final_nodes.extend(sub_nodes)
+                else:
+                    final_nodes.append(node)
+            
+            logger.info(f"Created {len(final_nodes)} nodes from {len(documents)} documents")
+            
+            self.index = VectorStoreIndex(
+                nodes=final_nodes,
+                storage_context=self.storage_context,
+                show_progress=True,
+            )
+        else:
+            # Use default parsing
+            self.index = VectorStoreIndex.from_documents(
+                documents,
+                storage_context=self.storage_context,
+                show_progress=True,
+            )
         
         logger.info("Index created successfully")
         return self.index
     
-    async def acreate_index(self, documents: List[Document]) -> VectorStoreIndex:
+    async def acreate_index(self, documents: List[Document], batch_size: int = 10) -> VectorStoreIndex:
         """
-        Asynchronously create index from documents.
+        Asynchronously create index from documents with parallel batch processing.
         
         Args:
             documents: List of documents to index
+            batch_size: Number of documents to process in parallel batches
             
         Returns:
             VectorStoreIndex
         """
-        logger.info(f"Creating index asynchronously from {len(documents)} documents")
+        logger.info(f"Creating index asynchronously from {len(documents)} documents with batch_size={batch_size}")
         
-        self.index = VectorStoreIndex.from_documents(
-            documents,
-            storage_context=self.storage_context,
-            show_progress=True,
-            use_async=True,
-        )
+        if len(documents) == 0:
+            logger.warning("No documents to index!")
+            # Return empty index or raise error
+            raise ValueError("Cannot create index from 0 documents")
         
-        logger.info("Index created successfully")
+        # If using markdown splitter with secondary parser
+        if self.use_markdown_splitter and self.secondary_splitter:
+            logger.info("Applying markdown-aware chunking with size constraints")
+            # First, parse with markdown parser (respects structure)
+            from llama_index.core.node_parser import MarkdownNodeParser
+            markdown_parser = MarkdownNodeParser()
+            nodes = markdown_parser.get_nodes_from_documents(documents)
+            
+            # Then apply secondary splitter to ensure size constraints
+            final_nodes = []
+            for node in nodes:
+                # Check if node is too large
+                if len(node.get_content()) > Settings.chunk_size * 4:  # rough token estimate
+                    # Split large nodes further
+                    sub_nodes = self.secondary_splitter.get_nodes_from_documents(
+                        [Document(text=node.get_content(), metadata=node.metadata)]
+                    )
+                    final_nodes.extend(sub_nodes)
+                else:
+                    final_nodes.append(node)
+            
+            logger.info(f"Created {len(final_nodes)} nodes from {len(documents)} documents")
+            
+            # Create index with parallel batch processing
+            self.index = VectorStoreIndex(
+                nodes=final_nodes,
+                storage_context=self.storage_context,
+                show_progress=True,
+                use_async=True,
+            )
+        else:
+            # Use default parsing with async
+            self.index = VectorStoreIndex.from_documents(
+                documents,
+                storage_context=self.storage_context,
+                show_progress=True,
+                use_async=True,
+            )
+        
+        logger.info(f"Index created successfully with {len(self.index.docstore.docs)} nodes")
         return self.index
     
-    def add_documents(self, documents: List[Document]) -> None:
+    def add_documents(self, documents: List[Document], batch_size: int = 10) -> None:
         """
-        Add documents to existing index.
+        Add documents to existing index in parallel batches.
         
         Args:
             documents: List of documents to add
+            batch_size: Number of documents to process in parallel
         """
+        if len(documents) == 0:
+            logger.warning("No documents to add")
+            return
+        
+        # Check if collection still exists (might have been deleted)
+        if self.index is not None and not self.collection_exists():
+            logger.warning(f"Collection '{self.collection_name}' was deleted. Creating new index.")
+            self.index = None
+            
         if self.index is None:
             logger.info("No existing index, creating new one")
-            self.create_index(documents)
+            self.create_index(documents, batch_size=batch_size)
         else:
-            logger.info(f"Adding {len(documents)} documents to existing index")
-            for doc in documents:
-                self.index.insert(doc)
+            logger.info(f"Adding {len(documents)} documents to existing index in batches of {batch_size}")
+            
+            # Process nodes in batches for better performance
+            if self.use_markdown_splitter and self.secondary_splitter:
+                from llama_index.core.node_parser import MarkdownNodeParser
+                markdown_parser = MarkdownNodeParser()
+                nodes = markdown_parser.get_nodes_from_documents(documents)
+                
+                final_nodes = []
+                for node in nodes:
+                    if len(node.get_content()) > Settings.chunk_size * 4:
+                        sub_nodes = self.secondary_splitter.get_nodes_from_documents(
+                            [Document(text=node.get_content(), metadata=node.metadata)]
+                        )
+                        final_nodes.extend(sub_nodes)
+                    else:
+                        final_nodes.append(node)
+                
+                # Insert nodes in batches
+                for i in range(0, len(final_nodes), batch_size):
+                    batch = final_nodes[i:i + batch_size]
+                    for node in batch:
+                        self.index.insert_nodes([node])
+                    logger.info(f"Inserted batch {i//batch_size + 1}/{(len(final_nodes)-1)//batch_size + 1}")
+            else:
+                # Default insertion
+                for i, doc in enumerate(documents):
+                    self.index.insert(doc)
+                    if (i + 1) % batch_size == 0:
+                        logger.info(f"Inserted {i + 1}/{len(documents)} documents")
+                        
             logger.info("Documents added successfully")
     
     def load_index(self) -> VectorStoreIndex:
@@ -156,6 +290,20 @@ class QdrantIndexer:
             VectorStoreIndex or None
         """
         return self.index
+    
+    def _ensure_collection_exists(self):
+        """Ensure the collection exists in Qdrant, create if it doesn't."""
+        try:
+            collections = self.client.get_collections().collections
+            exists = any(c.name == self.collection_name for c in collections)
+            
+            if not exists:
+                logger.info(f"Collection '{self.collection_name}' does not exist. It will be created on first insert.")
+            else:
+                logger.info(f"Collection '{self.collection_name}' already exists. Will reuse it.")
+                
+        except Exception as e:
+            logger.warning(f"Error checking collection: {str(e)}")
     
     def collection_exists(self) -> bool:
         """

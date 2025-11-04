@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     
     # OpenAI settings
     openai_api_key: str = Field(..., description="OpenAI API key")
-    openai_model: str = Field(default="gpt-4", description="OpenAI model for QA")
+    openai_model: str = Field(default="gpt-4.1-mini", description="OpenAI model for QA")
     openai_temperature: float = Field(default=0.1, description="OpenAI temperature")
     
     # Qdrant settings
@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     # Chunking settings
     chunk_size: int = Field(default=512, description="Chunk size for text splitting")
     chunk_overlap: int = Field(default=50, description="Chunk overlap")
+    use_markdown_splitter: bool = Field(default=True, description="Use markdown-aware chunking to preserve structure")
     
     # Query settings
     similarity_top_k: int = Field(default=5, description="Top K results to return")
