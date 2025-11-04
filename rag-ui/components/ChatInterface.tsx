@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
+import { useTheme } from "@/contexts/ThemeContext";
 import MessageBubble from "./MessageBubble";
 import SourceCard from "./SourceCard";
 
@@ -43,6 +44,7 @@ interface ListCollectionsResponse {
 }
 
 export default function ChatInterface() {
+  const { theme, toggleTheme } = useTheme();
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -150,9 +152,9 @@ export default function ChatInterface() {
   ];
 
   return (
-    <div className="flex flex-col h-screen bg-[#0a0a0a]">
+    <div className="flex flex-col h-screen theme-transition" style={{ background: 'var(--background)' }}>
       {/* Header */}
-      <header className="border-b border-[#2a2a2a] bg-[#0a0a0a] px-6 py-4 flex items-center justify-between">
+      <header className="theme-transition px-6 py-4 flex items-center justify-between" style={{ borderBottom: '1px solid var(--border)', background: 'var(--background)' }}>
         <div className="flex items-center gap-3">
           <Image
             src="/images/tdcxLogo.png"
@@ -162,21 +164,59 @@ export default function ChatInterface() {
             className="object-contain"
           />
           <div>
-            <h1 className="text-xl font-semibold text-white">RAG Chatbot</h1>
-            <p className="text-sm text-gray-400">Powered by LlamaIndex & Qdrant</p>
+            <h1 className="text-xl font-semibold" style={{ color: 'var(--text-primary)' }}>BYOD</h1>
+            <p 
+              className="text-sm font-medium bg-gradient-to-r from-[#E31E24] via-[#F37021] to-[#FBB040] bg-clip-text text-transparent"
+            >
+              Powered by TDCX
+            </p>
           </div>
         </div>
 
         {/* Settings */}
         <div className="flex items-center gap-4">
+          {/* Theme Toggle */}
+          <button
+            onClick={toggleTheme}
+            className="p-2 rounded-lg theme-transition hover:opacity-80"
+            style={{ background: 'var(--card-bg)', border: '1px solid var(--border)' }}
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="w-5 h-5"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <path d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.59 1.591z" />
+              </svg>
+            ) : (
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                className="w-5 h-5"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <path fillRule="evenodd" d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.701-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z" clipRule="evenodd" />
+              </svg>
+            )}
+          </button>
           <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-400">Collection:</label>
+            <label className="text-sm" style={{ color: 'var(--text-secondary)' }}>Collection:</label>
             <div className="relative">
               <select
                 value={collectionName}
                 onChange={(e) => setCollectionName(e.target.value)}
                 disabled={loadingCollections}
-                className="bg-[#1a1a1a] border border-[#2a2a2a] rounded px-3 py-1.5 pr-8 text-sm text-white focus:outline-none focus:border-blue-500 appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed min-w-[150px]"
+                className="theme-transition rounded px-3 py-1.5 pr-8 text-sm focus:outline-none focus:border-blue-500 appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed min-w-[150px]"
+                style={{ 
+                  background: 'var(--card-bg)', 
+                  border: '1px solid var(--border)', 
+                  color: 'var(--text-primary)' 
+                }}
               >
                 {loadingCollections ? (
                   <option value="">Loading...</option>
@@ -185,12 +225,12 @@ export default function ChatInterface() {
                 ) : (
                   collections.map((collection) => (
                     <option key={collection.name} value={collection.name}>
-                      {collection.name} ({collection.points_count} docs)
+                      {collection.name.charAt(0).toUpperCase() + collection.name.slice(1).toLowerCase()}
                     </option>
                   ))
                 )}
               </select>
-              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-400">
+              <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2" style={{ color: 'var(--text-secondary)' }}>
                 <svg
                   className="h-4 w-4"
                   xmlns="http://www.w3.org/2000/svg"
@@ -207,7 +247,7 @@ export default function ChatInterface() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <label className="text-sm text-gray-400">Use Agent:</label>
+            <label className="text-sm" style={{ color: 'var(--text-secondary)' }}>Use Agent:</label>
             <button
               onClick={() => setUseAgent(!useAgent)}
               className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
@@ -229,8 +269,10 @@ export default function ChatInterface() {
         {messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full">
             <div className="mb-8 text-center">
-              <h2 className="text-3xl font-bold text-white mb-3">Hello there!</h2>
-              <p className="text-gray-400 text-lg">How can I help you today?</p>
+              <h2 className="text-3xl font-bold mb-3 bg-gradient-to-r from-[#E31E24] via-[#F37021] to-[#FBB040] bg-clip-text text-transparent">
+                Hello there!
+              </h2>
+              <p className="text-lg" style={{ color: 'var(--text-secondary)' }}>How can I help you today?</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 max-w-3xl w-full">
@@ -238,7 +280,18 @@ export default function ChatInterface() {
                 <button
                   key={index}
                   onClick={() => setInputValue(question)}
-                  className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-3 text-left text-sm text-gray-300 hover:bg-[#252525] hover:border-[#3a3a3a] transition-colors"
+                  className="theme-transition rounded-lg px-4 py-3 text-left text-sm"
+                  style={{ 
+                    background: 'var(--card-bg)', 
+                    border: '1px solid var(--border)', 
+                    color: 'var(--text-secondary)' 
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = 'var(--hover)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = 'var(--card-bg)';
+                  }}
                 >
                   {question}
                 </button>
@@ -251,10 +304,10 @@ export default function ChatInterface() {
               <MessageBubble key={index} message={message} />
             ))}
             {isLoading && (
-              <div className="flex items-center gap-2 text-gray-400">
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+              <div className="flex items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
+                <div className="w-2 h-2 rounded-full animate-bounce" style={{ background: 'var(--text-secondary)', animationDelay: "0ms" }} />
+                <div className="w-2 h-2 rounded-full animate-bounce" style={{ background: 'var(--text-secondary)', animationDelay: "150ms" }} />
+                <div className="w-2 h-2 rounded-full animate-bounce" style={{ background: 'var(--text-secondary)', animationDelay: "300ms" }} />
               </div>
             )}
             <div ref={messagesEndRef} />
@@ -263,7 +316,7 @@ export default function ChatInterface() {
       </div>
 
       {/* Input Area */}
-      <div className="border-t border-[#2a2a2a] bg-[#0a0a0a] px-6 py-4">
+      <div className="theme-transition px-6 py-4" style={{ borderTop: '1px solid var(--border)', background: 'var(--background)' }}>
         <form onSubmit={handleSubmit} className="max-w-4xl mx-auto">
           <div className="relative">
             <input
@@ -272,12 +325,26 @@ export default function ChatInterface() {
               onChange={(e) => setInputValue(e.target.value)}
               placeholder="Send a message..."
               disabled={isLoading}
-              className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-3 pr-12 text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 disabled:opacity-50"
+              className="w-full theme-transition rounded-lg px-4 py-3 pr-12 focus:outline-none focus:border-blue-500 disabled:opacity-50"
+              style={{ 
+                background: 'var(--card-bg)', 
+                border: '1px solid var(--border)', 
+                color: 'var(--text-primary)' 
+              }}
             />
             <button
               type="submit"
               disabled={isLoading || !inputValue.trim()}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-400 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ color: 'var(--text-secondary)' }}
+              onMouseEnter={(e) => {
+                if (!isLoading && inputValue.trim()) {
+                  e.currentTarget.style.color = 'var(--text-primary)';
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.color = 'var(--text-secondary)';
+              }}
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"

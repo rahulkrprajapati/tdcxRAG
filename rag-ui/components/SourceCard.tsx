@@ -35,20 +35,20 @@ export default function SourceCard({ source, index }: SourceCardProps) {
   };
 
   return (
-    <div className="bg-[#151515] border border-[#2a2a2a] rounded-lg overflow-hidden hover:border-[#3a3a3a] transition-colors">
+    <div className="theme-transition rounded-lg overflow-hidden" style={{ background: 'var(--card-bg)', border: '1px solid var(--border)' }}>
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left"
+        className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:opacity-80 transition-opacity"
       >
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-gray-500">#{index + 1}</span>
+            <span className="text-xs font-mono" style={{ color: 'var(--text-tertiary)' }}>#{index + 1}</span>
             <div className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
               <span className={`text-xs font-medium ${getScoreColor(source.score)}`}>
                 {(source.score * 100).toFixed(1)}%
               </span>
-              <span className="text-xs text-gray-500">({getScoreLabel(source.score)} Relevance)</span>
+              <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>({getScoreLabel(source.score)} Relevance)</span>
             </div>
           </div>
         </div>
@@ -57,9 +57,10 @@ export default function SourceCard({ source, index }: SourceCardProps) {
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 20 20"
           fill="currentColor"
-          className={`w-5 h-5 text-gray-400 transition-transform ${
+          className={`w-5 h-5 transition-transform ${
             isExpanded ? "rotate-180" : ""
           }`}
+          style={{ color: 'var(--text-secondary)' }}
         >
           <path
             fillRule="evenodd"
@@ -70,16 +71,16 @@ export default function SourceCard({ source, index }: SourceCardProps) {
       </button>
 
       {isExpanded && (
-        <div className="px-4 pb-4 border-t border-[#2a2a2a] pt-3 space-y-3">
+        <div className="px-4 pb-4 theme-transition pt-3 space-y-3" style={{ borderTop: '1px solid var(--border)' }}>
           <div className="prose prose-invert prose-sm max-w-none">
-            <p className="text-gray-300 text-sm leading-relaxed whitespace-pre-wrap">
+            <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
               {source.text}
             </p>
           </div>
 
-          <div className="pt-3 border-t border-[#2a2a2a] space-y-2">
-            <div className="text-xs text-gray-400">
-              <span className="font-medium text-gray-300">Source:</span>{" "}
+          <div className="pt-3 theme-transition space-y-2" style={{ borderTop: '1px solid var(--border)' }}>
+            <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <span className="font-medium" style={{ color: 'var(--text-primary)' }}>Source:</span>{" "}
               <a
                 href={source.metadata.source}
                 target="_blank"
@@ -91,15 +92,15 @@ export default function SourceCard({ source, index }: SourceCardProps) {
             </div>
 
             {source.metadata.header_path && source.metadata.header_path !== "/" && (
-              <div className="text-xs text-gray-400">
-                <span className="font-medium text-gray-300">Section:</span>{" "}
-                <span className="text-gray-400">{source.metadata.header_path}</span>
+              <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                <span className="font-medium" style={{ color: 'var(--text-primary)' }}>Section:</span>{" "}
+                <span>{source.metadata.header_path}</span>
               </div>
             )}
 
             <div className="flex items-center gap-4 text-xs">
               <div>
-                <span className="font-medium text-gray-300">Status:</span>{" "}
+                <span className="font-medium" style={{ color: 'var(--text-primary)' }}>Status:</span>{" "}
                 <span
                   className={`${
                     source.metadata.status === "success"
@@ -111,8 +112,8 @@ export default function SourceCard({ source, index }: SourceCardProps) {
                 </span>
               </div>
               <div>
-                <span className="font-medium text-gray-300">Processing Time:</span>{" "}
-                <span className="text-gray-400">
+                <span className="font-medium" style={{ color: 'var(--text-primary)' }}>Processing Time:</span>{" "}
+                <span style={{ color: 'var(--text-secondary)' }}>
                   {source.metadata.processing_time.toFixed(2)}s
                 </span>
               </div>

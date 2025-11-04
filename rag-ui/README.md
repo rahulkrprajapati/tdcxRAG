@@ -4,13 +4,14 @@ A modern, dark-themed chat interface for testing the TDCX RAG (Retrieval-Augment
 
 ## Features
 
-- 🎨 Modern dark-themed UI inspired by contemporary chat interfaces
-- 💬 Real-time conversation with the RAG backend
-- 📊 Source display with relevance scores
-- 🔄 Toggle between agent and non-agent modes
-- 📝 Configurable collection names
-- 🎯 Expandable source cards with metadata
-- ⚡ Built with Next.js 14, TypeScript, and Tailwind CSS
+- 🎨 **Dark/Light Mode** - Toggle between dark and light themes with persistent preferences
+- 💬 **Real-time Conversation** - Interactive chat with the RAG backend
+- 📊 **Source Display** - View relevance scores and metadata for each source
+- 🔄 **Agent Toggle** - Switch between agentic and standard RAG modes
+- 📁 **Dynamic Collections** - Automatically populated dropdown with all available collections
+- 🎯 **Expandable Source Cards** - Detailed view of document sources with relevance scores
+- ⚡ **Modern Stack** - Built with Next.js 14, TypeScript, and Tailwind CSS
+- 🎪 **Smooth Transitions** - Animated theme changes and interactions
 
 ## Prerequisites
 
@@ -35,10 +36,15 @@ pnpm dev
 
 ## Configuration
 
-The UI allows you to configure:
+The UI provides several configuration options:
 
-- **Collection Name**: Choose which collection to query (default: "test")
+- **Theme**: Toggle between dark and light modes (preference saved in localStorage)
+- **Collection**: Select from available collections in your Qdrant database
 - **Use Agent**: Toggle between agentic and standard RAG modes
+
+### Theme Persistence
+
+The theme preference is automatically saved to localStorage and will persist across sessions. The UI also respects your system's color scheme preference on first load.
 
 ## Backend API
 
@@ -80,13 +86,15 @@ Expected response format:
 ```
 rag-ui/
 ├── app/
-│   ├── globals.css          # Global styles
-│   ├── layout.tsx           # Root layout
+│   ├── globals.css          # Global styles with theme variables
+│   ├── layout.tsx           # Root layout with ThemeProvider
 │   └── page.tsx             # Home page
 ├── components/
-│   ├── ChatInterface.tsx    # Main chat component
+│   ├── ChatInterface.tsx    # Main chat component with theme support
 │   ├── MessageBubble.tsx    # Message display component
 │   └── SourceCard.tsx       # Source card component
+├── contexts/
+│   └── ThemeContext.tsx     # Theme management context
 ├── public/
 │   └── images/
 │       └── tdcxLogo.png     # TDCX logo

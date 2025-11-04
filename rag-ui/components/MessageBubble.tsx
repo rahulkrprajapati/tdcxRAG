@@ -39,7 +39,8 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-start gap-3">
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center flex-shrink-0 mt-1">
+        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center flex-shrink-0 mt-1"
+          style={{ background: 'linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%)' }}>
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -51,13 +52,13 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
           </svg>
         </div>
         <div className="flex-1">
-          <div className="bg-[#1a1a1a] rounded-2xl px-5 py-3">
-            <p className="text-gray-200 text-sm leading-relaxed whitespace-pre-wrap">
+          <div className="theme-transition rounded-2xl px-5 py-3" style={{ background: 'var(--card-bg)' }}>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--text-primary)' }}>
               {message.content}
             </p>
             {message.mode && (
-              <div className="mt-2 pt-2 border-t border-[#2a2a2a]">
-                <span className="text-xs text-gray-500">
+              <div className="mt-2 pt-2 theme-transition" style={{ borderTop: '1px solid var(--border)' }}>
+                <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
                   Mode: <span className="text-blue-400">{message.mode}</span>
                 </span>
               </div>
@@ -66,7 +67,7 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
 
           {message.sources && message.sources.length > 0 && (
             <div className="mt-4 space-y-3">
-              <div className="flex items-center gap-2 text-xs text-gray-400">
+              <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
                   viewBox="0 0 20 20"
