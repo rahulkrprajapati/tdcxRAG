@@ -11,7 +11,8 @@ A comprehensive Retrieval-Augmented Generation (RAG) system using:
 
 ## Features
 
-- ✅ **Agentic Retrieval**: Uses LlamaIndex ReAct agent for intelligent, reasoning-based retrieval
+- ✅ **Agentic Retrieval**: Uses LlamaIndex OpenAI agent for intelligent, reasoning-based retrieval
+- ✅ **Multiple Collections**: Support for multiple isolated document collections
 - ✅ **Hybrid Search**: Combines dense (BGE) and sparse (BM25) embeddings for superior retrieval
 - ✅ **Advanced Document Parsing**: Uses Docling for high-quality document extraction
 - ✅ **Multiple Ingestion Methods**: File upload, local file path, and URL ingestion
@@ -95,36 +96,70 @@ curl http://localhost:8000/health
 
 #### Ingest from URL
 ```bash
+# Ingest to default collection
 curl -X POST "http://localhost:8000/api/ingest/url" \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://arxiv.org/pdf/2307.09288.pdf"
   }'
+
+# Ingest to specific collection
+curl -X POST "http://localhost:8000/api/ingest/url" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://arxiv.org/pdf/2307.09288.pdf",
+    "collection_name": "research_papers"
+  }'
 ```
 
 #### Ingest from Local File
 ```bash
+# Ingest to default collection
 curl -X POST "http://localhost:8000/api/ingest/file" \
   -H "Content-Type: application/json" \
   -d '{
     "file_path": "/path/to/your/document.pdf"
   }'
+
+# Ingest to specific collection
+curl -X POST "http://localhost:8000/api/ingest/file" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "file_path": "/path/to/your/document.pdf",
+    "collection_name": "company_docs"
+  }'
 ```
 
 #### Upload and Ingest File
 ```bash
+# Ingest to default collection
 curl -X POST "http://localhost:8000/api/ingest/upload" \
   -F "file=@/path/to/your/document.pdf"
+
+# Ingest to specific collection
+curl -X POST "http://localhost:8000/api/ingest/upload" \
+  -F "file=@/path/to/your/document.pdf" \
+  -F "collection_name=legal_docs"
 ```
 
 ### Query
 
 #### Agentic Retrieval (Recommended)
 ```bash
+# Query default collection
 curl -X POST "http://localhost:8000/api/query" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "What is the main topic of the document?",
+    "use_agent": true
+  }'
+
+# Query specific collection
+curl -X POST "http://localhost:8000/api/query" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "What are the main findings?",
+    "collection_name": "research_papers",
     "use_agent": true
   }'
 ```
@@ -135,6 +170,7 @@ curl -X POST "http://localhost:8000/api/query" \
   -H "Content-Type: application/json" \
   -d '{
     "query": "What is the main topic of the document?",
+    "collection_name": "company_docs",
     "similarity_top_k": 5,
     "sparse_top_k": 12,
     "alpha": 0.5,
@@ -145,7 +181,8 @@ curl -X POST "http://localhost:8000/api/query" \
 
 Query parameters:
 - `query` (required): Your question
-- `use_agent` (optional): Use agentic retrieval with ReAct agent (default: true)
+- `collection_name` (optional): Collection to query (default: "documents")
+- `use_agent` (optional): Use agentic retrieval with OpenAI agent (default: true)
 - `similarity_top_k` (optional): Number of final results (default: 5)
 - `sparse_top_k` (optional): Number of results from each retriever (default: 12)
 - `alpha` (optional): Fusion weight (default: 0.5)
@@ -153,14 +190,46 @@ Query parameters:
 
 ### Collection Management
 
+#### List All Collections
+```bash
+curl http://localhost:8000/api/collections
+```
+
+Response example:
+```json
+{
+  "collections": [
+    {
+      "name": "documents",
+      "vectors_count": 150,
+      "points_count": 150
+    },
+    {
+      "name": "research_papers",
+      "vectors_count": 200,
+      "points_count": 200
+    }
+  ],
+  "total": 2
+}
+```
+
 #### Check Collection Status
 ```bash
+# Check default collection
 curl http://localhost:8000/api/collection/status
+
+# Check specific collection
+curl "http://localhost:8000/api/collection/status?collection_name=research_papers"
 ```
 
 #### Delete Collection
 ```bash
+# Delete default collection
 curl -X DELETE http://localhost:8000/api/collection
+
+# Delete specific collection
+curl -X DELETE "http://localhost:8000/api/collection?collection_name=research_papers"
 ```
 
 ## Configuration

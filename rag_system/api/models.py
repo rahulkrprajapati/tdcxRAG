@@ -8,11 +8,13 @@ from pydantic import BaseModel, Field
 class IngestFileRequest(BaseModel):
     """Request model for file ingestion."""
     file_path: str = Field(..., description="Path to the file to ingest")
+    collection_name: Optional[str] = Field(None, description="Collection name (default: documents)")
 
 
 class IngestURLRequest(BaseModel):
     """Request model for URL ingestion."""
     url: str = Field(..., description="URL of the document to ingest")
+    collection_name: Optional[str] = Field(None, description="Collection name (default: documents)")
 
 
 class IngestResponse(BaseModel):
@@ -26,6 +28,7 @@ class IngestResponse(BaseModel):
 class QueryRequest(BaseModel):
     """Request model for queries."""
     query: str = Field(..., description="Query text")
+    collection_name: Optional[str] = Field(None, description="Collection name to query (default: documents)")
     similarity_top_k: Optional[int] = Field(None, description="Top K results to return")
     sparse_top_k: Optional[int] = Field(None, description="Sparse top K for hybrid search")
     alpha: Optional[float] = Field(None, description="Alpha for hybrid fusion")
@@ -59,6 +62,20 @@ class DeleteCollectionResponse(BaseModel):
     """Response model for collection deletion."""
     success: bool = Field(..., description="Whether deletion was successful")
     message: str = Field(..., description="Status message")
+
+
+# Collections list model
+class CollectionInfo(BaseModel):
+    """Information about a collection."""
+    name: str = Field(..., description="Collection name")
+    vectors_count: Optional[int] = Field(None, description="Number of vectors in collection")
+    points_count: Optional[int] = Field(None, description="Number of points in collection")
+
+
+class ListCollectionsResponse(BaseModel):
+    """Response model for listing collections."""
+    collections: List[CollectionInfo] = Field(..., description="List of collections")
+    total: int = Field(..., description="Total number of collections")
 
 
 # Health check model
